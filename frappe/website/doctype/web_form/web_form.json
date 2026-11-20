@@ -104,7 +104,7 @@
   },
   {
    "default": "0",
-   "description": "If enabled, Frappe exports the form to the module folder.",
+   "description": "If enabled, thinkNXG exports the form to the module folder.",
    "fieldname": "is_standard",
    "fieldtype": "Check",
    "label": "Is standard",
@@ -257,7 +257,7 @@
    "max_height": "140px"
   },
   {
-   "description": "For help see <a href=\"https://docs.frappe.io/framework/user/en/web-form/customization#custom-css\" target=\"_blank\" rel=\"noopener noreferrer\">Web Form Custom CSS</a>",
+   "description": "For help see <a href=\"https://docs.thinknxg.com/thinknxgframework/user/en/web-form/customization#custom-css\" target=\"_blank\" rel=\"noopener noreferrer\">Web Form Custom CSS</a>",
    "fieldname": "custom_css",
    "fieldtype": "Code",
    "label": "Custom CSS",

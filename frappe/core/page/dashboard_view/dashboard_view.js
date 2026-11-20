@@ -32,7 +32,7 @@ frappe.provide("frappe.dashboards.chart_sources");
 // route alone cannot decide this.
 const ISLAND_PAGE_CLASS = "island-page";
 
-const INSIGHTS_INSTALLATION_URL = "https://docs.frappe.io/insights/get-started/installation";
+const INSIGHTS_INSTALLATION_URL = "https://thinknxg.com/insights";
 
 frappe.pages["dashboard-view"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
@@ -127,19 +127,19 @@ frappe.pages["dashboard-view"].on_page_load = function (wrapper) {
 			);
 		const prompt = $(`<div class="dashboard-view-prompt">
 			<span class="dashboard-view-prompt__text">${__(
-				"ERPNext and Frappe HR dashboards have new versions built with Insights."
+				"thinkNXG ERP and thinkNXG HR dashboards have new versions built with thinkNXG Insights."
 			)}</span>
 			<span class="dashboard-view-prompt__actions"></span>
 		</div>`);
 		prompt.find(".dashboard-view-prompt__actions").append(
 			claimed
 				? frappe.ui.button({
-						label: __("Switch to Insights dashboards"),
+						label: __("Switch to thinkNXG Insights dashboards"),
 						onclick: () =>
 							new Promise((resolve) => {
 								const dialog = frappe.confirm(
 									__(
-										"The ERPNext and Frappe HR dashboards will open their Insights version for all users on this site. You can switch back anytime in System Settings → Dashboards."
+										"The thinkNXG ERP and thinkNXG HR dashboards will open their thinkNXG Insights version for all users on this site. You can switch back anytime in System Settings → Dashboards."
 									),
 									() => resolve(submit("open_insights_dashboards").then(show)),
 									resolve,
@@ -149,7 +149,7 @@ frappe.pages["dashboard-view"].on_page_load = function (wrapper) {
 							}),
 				  })
 				: frappe.ui.button({
-						label: __("Install Insights"),
+						label: __("Install thinkNXG Insights"),
 						icon_right: "external-link",
 						onclick: () => window.open(INSIGHTS_INSTALLATION_URL, "_blank"),
 				  }),

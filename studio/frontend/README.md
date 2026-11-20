@@ -58,7 +58,7 @@ To use the AI assistant, set your OpenRouter API key in Studio Settings.
 
 **For Frontend Development & Exported Apps**
 
-You need this setup to work on Studio's frontend, and to build standard (exported) apps, whose pages and scripts live in your Frappe app's `studio` folder — the editor loads them off disk through the vite dev server.
+You need this setup to work on Studio's frontend, and to build standard (exported) apps, whose pages and scripts live in your thinkNXG app's `studio` folder — the editor loads them off disk through the vite dev server.
 
 1. Enable developer mode, allow the dev server's requests, and install dev dependencies:
 	```bash

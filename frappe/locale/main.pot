@@ -12480,7 +12480,7 @@ msgid "Dynamically fetch document using filters"
 msgstr ""
 
 #: frappe/core/page/dashboard_view/dashboard_view.js:129
-msgid "ERPNext and Frappe HR dashboards have new versions built with Insights."
+msgid "thinkNXG ERP and thinkNXG HR dashboards have new versions built with thinkNXG Insights."
 msgstr ""
 
 #: frappe/public/js/frappe/form/grid_row_form.js:85
@@ -16376,7 +16376,7 @@ msgstr ""
 
 #. Description of the 'Custom CSS' (Code) field in DocType 'Web Form'
 #: frappe/website/doctype/web_form/web_form.json:260
-msgid "For help see <a href=\"https://docs.frappe.io/framework/user/en/web-form/customization#custom-css\" target=\"_blank\" rel=\"noopener noreferrer\">Web Form Custom CSS</a>"
+msgid "For help see <a href=\"https://docs.thinknxg.com/thinknxgframework/user/en/web-form/customization#custom-css\" target=\"_blank\" rel=\"noopener noreferrer\">Web Form Custom CSS</a>"
 msgstr ""
 
 #. Description of the 'Client script' (Code) field in DocType 'Web Form'
@@ -18258,7 +18258,7 @@ msgstr ""
 
 #. Description of the 'Dashboards' (Select) field in DocType 'System Settings'
 #: frappe/core/doctype/system_settings/system_settings.json:706
-msgid "How the standard dashboards that ship an Insights version open. Without the Insights app, they open classic."
+msgid "How the standard dashboards that ship a thinkNXG Insights version open. Without the thinkNXG Insights app, they open classic."
 msgstr ""
 
 #. Description of the 'Source' (Select) field in DocType 'Flow Session'
@@ -18577,7 +18577,7 @@ msgstr ""
 
 #. Description of the 'Is standard' (Check) field in DocType 'Web Form'
 #: frappe/website/doctype/web_form/web_form.json:107
-msgid "If enabled, Frappe exports the form to the module folder."
+msgid "If enabled, thinkNXG exports the form to the module folder."
 msgstr ""
 
 #. Description of the 'Anonymous responses' (Check) field in DocType 'Web Form'
@@ -19647,7 +19647,7 @@ msgid "Insights"
 msgstr ""
 
 #: frappe/core/page/dashboard_view/dashboard_view.js:152
-msgid "Install Insights"
+msgid "Install thinkNXG Insights"
 msgstr ""
 
 #: frappe/core/doctype/system_settings/system_settings.js:122
@@ -39000,7 +39000,7 @@ msgid "Switch to thinkDesk"
 msgstr ""
 
 #: frappe/core/page/dashboard_view/dashboard_view.js:137
-msgid "Switch to Insights dashboards"
+msgid "Switch to thinkNXG Insights dashboards"
 msgstr ""
 
 #: frappe/printing/doctype/print_settings/print_settings.js:48
@@ -39880,7 +39880,7 @@ msgid "The DocType this file is being written into."
 msgstr ""
 
 #: frappe/core/page/dashboard_view/dashboard_view.js:141
-msgid "The ERPNext and Frappe HR dashboards will open their Insights version for all users on this site. You can switch back anytime in System Settings → Dashboards."
+msgid "The thinkNXG ERP and thinkNXG HR dashboards will open their thinkNXG Insights version for all users on this site. You can switch back anytime in System Settings → Dashboards."
 msgstr ""
 
 #: frappe/core/doctype/file/file.py:1015

@@ -5,7 +5,7 @@ set. Components exported before this change have no `studio_app`, so they are
 global: every app on the site can use them. This guide moves the components of
 an exported app into that app.
 
-Do this in the repository of the Frappe app that owns the Studio App. The
+Do this in the repository of the thinkNXG app that owns the Studio App. The
 migration changes component JSON files only. Page files, script files, file
 names, and block trees stay as they are.
 
@@ -91,7 +91,7 @@ pages still set it in `componentProps`. Do not change them. In new blocks, use
 ## Remove the old global component
 
 The import creates the app component and leaves the old global record in the
-database. Other apps on the site still list it. Add a patch to the Frappe app
+database. Other apps on the site still list it. Add a patch to the thinkNXG app
 that deletes each old record:
 
 ```python
@@ -114,7 +114,7 @@ developer mode, a delete of the global record before the app component exists
 also deletes the app's component files.
 
 Do not delete a global component that a database app on a site may use. A
-component that the Frappe app shipped under an id specific to the app is safe
+component that the thinkNXG app shipped under an id specific to the app is safe
 to delete. For a generic id such as `header`, check the pages on the sites you
 manage first, or keep the global record.
 

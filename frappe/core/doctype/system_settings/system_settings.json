@@ -713,7 +713,7 @@
   },
   {
    "default": "Insights",
-   "description": "How the standard dashboards that ship an Insights version open. Without the Insights app, they open classic.",
+   "description": "How the standard dashboards that ship a thinkNXG Insights version open. Without the thinkNXG Insights app, they open classic.",
    "fieldname": "dashboards",
    "fieldtype": "Select",
    "label": "Dashboards",
