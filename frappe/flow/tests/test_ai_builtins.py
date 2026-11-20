@@ -620,7 +620,7 @@ class TestSearchDocs(IntegrationTestCase):
 		self.ctx = ToolContext(session_id="test", agent="Test Agent", user="test@example.com")
 
 	def search(self, status: int, hits: list[dict] | None = None) -> dict:
-		"""What search_docs returns when docs.frappe.io answers `status` with `hits`."""
+		"""What search_docs returns when docs.thinknxg.com answers `status` with `hits`."""
 		response = Mock(status_code=status)
 		response.json.return_value = {"message": {"results": hits or []}}
 		with patch("requests.get", return_value=response) as self.get:
@@ -644,12 +644,12 @@ class TestSearchDocs(IntegrationTestCase):
 		results = found["results"]
 		self.assertEqual(len(results), 10)
 		self.assertEqual(results[0]["title"], "Naming Series")
-		self.assertEqual(results[0]["url"], "https://docs.frappe.io/erpnext/v14/naming-series")
+		self.assertEqual(results[0]["url"], "https://docs.thinknxg.com/flow/erpnext/v14/naming-series")
 		self.assertEqual(results[0]["snippet"], ("A & B series" + "x" * 400)[:300])
 		self.assertEqual(results[1]["title"], "Page 0")
 		url, kwargs = self.get.call_args.args[0], self.get.call_args.kwargs
 		self.assertEqual(
-			url, "https://docs.frappe.io/api/method/wiki.frappe_wiki.doctype.wiki_document.search.search"
+			url, "https://docs.thinknxg.com/flow/api/method/wiki.frappe_wiki.doctype.wiki_document.search.search"
 		)
 		self.assertEqual(kwargs["params"], {"query": "naming series"})
 		self.assertFalse(kwargs["allow_redirects"])
@@ -660,7 +660,7 @@ class TestSearchDocs(IntegrationTestCase):
 
 	def test_a_redirect_or_a_failure_is_an_error(self):
 		for status in (302, 500):
-			with self.assertRaisesRegex(frappe.ValidationError, f"docs.frappe.io answered HTTP {status}"):
+			with self.assertRaisesRegex(frappe.ValidationError, f"docs.thinknxg.com answered HTTP {status}"):
 				self.search(status)
 
 
