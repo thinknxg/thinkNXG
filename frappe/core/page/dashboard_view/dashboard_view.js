@@ -135,7 +135,7 @@ frappe.pages["dashboard-view"].on_page_load = function (wrapper) {
 		if (variant === "update") {
 			prompt
 				.find(".dashboard-view-prompt__text")
-				.append(` ${__("Update Insights to v3.50 or later to use them.")}`);
+				.append(` ${__("Update thinkNXG Insights to v3.50 or later to use them.")}`);
 		}
 		prompt.find(".dashboard-view-prompt__actions").append(
 			variant === "switch"
@@ -167,7 +167,7 @@ frappe.pages["dashboard-view"].on_page_load = function (wrapper) {
 				tooltip:
 					variant === "switch"
 						? __("Keep classic dashboards. You can switch later in System Settings.")
-						: __("Hide until Insights dashboards can be switched on"),
+						: __("Hide until thinkNXG Insights dashboards can be switched on"),
 				onclick: () => submit("keep_classic_dashboards").then(() => prompt.remove()),
 			})
 		);

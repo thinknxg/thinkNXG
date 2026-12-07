@@ -9195,7 +9195,7 @@ msgid "Could not prepare {0}: {1}"
 msgstr ""
 
 #: frappe/integrations/frappe_providers/frappecloud_billing.py:174
-msgid "Could not reach Frappe Cloud. Please try again in a few minutes."
+msgid "Could not reach thinkNXG Cloud. Please try again in a few minutes."
 msgstr ""
 
 #: flow/harness/ui/app/src/App.vue:84
@@ -17905,15 +17905,15 @@ msgstr ""
 #. Label of the frappe_app (Select) field in DocType 'Studio Page'
 #: frappe/studio/doctype/studio_app/studio_app.json:72
 #: frappe/studio/doctype/studio_page/studio_page.json:150
-msgid "Frappe App (for export)"
+msgid "thinkNXG App (for export)"
 msgstr ""
 
 #: frappe/studio/doctype/studio_app/studio_app.py:470
-msgid "Frappe App must be set to export the Studio App."
+msgid "thinkNXG App must be set to export the Studio App."
 msgstr ""
 
 #: frappe/integrations/frappe_providers/frappecloud_billing.py:177
-msgid "Frappe Cloud could not accept your request. Please try again later."
+msgid "thinkNXG Cloud could not accept your request. Please try again later."
 msgstr ""
 
 #: frappe/public/js/frappe/ui/toolbar/about.js:39
@@ -19505,7 +19505,7 @@ msgid "Hide this item. Explicit rather than implied by the row's presence, which
 msgstr ""
 
 #: frappe/core/page/dashboard_view/dashboard_view.js:170
-msgid "Hide until Insights dashboards can be switched on"
+msgid "Hide until thinkNXG Insights dashboards can be switched on"
 msgstr ""
 
 #. Option for the 'Priority' (Select) field in DocType 'ToDo'
@@ -21132,7 +21132,7 @@ msgid "Insights"
 msgstr ""
 
 #: frappe/core/page/dashboard_view/dashboard_view.js:159
-msgid "Install Insights"
+msgid "Install thinkNXG Insights"
 msgstr ""
 
 #: frappe/core/doctype/system_settings/system_settings.js:122
@@ -43262,7 +43262,7 @@ msgstr ""
 
 #. Description of the 'Folder Name' (Data) field in DocType 'Studio App'
 #: frappe/studio/doctype/studio_app/studio_app.json:76
-msgid "The folder of the app in the studio folder of its Frappe app"
+msgid "The folder of the app in the studio folder of its thinkNXG app"
 msgstr ""
 
 #: frappe/automation/doctype/assignment_rule/assignment_rule.py:62
@@ -46469,7 +46469,7 @@ msgid "Update Hooks Resolution Order"
 msgstr ""
 
 #: frappe/core/page/dashboard_view/dashboard_view.js:138
-msgid "Update Insights to v3.50 or later to use them."
+msgid "Update thinkNXG Insights to v3.50 or later to use them."
 msgstr ""
 
 #: frappe/core/doctype/installed_applications/installed_applications.js:48
@@ -50817,7 +50817,7 @@ msgstr ""
 
 #: frappe/flow/tools/builtins.py:472
 #, python-brace-format
-msgid "docs.frappe.io answered HTTP {0}"
+msgid "docs.thinknxg.com answered HTTP {0}"
 msgstr ""
 
 #: frappe/flow/tools/builtins.py:1236

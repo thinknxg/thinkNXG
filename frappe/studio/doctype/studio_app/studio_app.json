@@ -77,11 +77,11 @@
    "depends_on": "is_standard",
    "fieldname": "frappe_app",
    "fieldtype": "Select",
-   "label": "Frappe App (for export)",
+   "label": "thinkNXG App (for export)",
    "mandatory_depends_on": "is_standard"
   },
   {
-   "description": "The folder of the app in the studio folder of its Frappe app",
+   "description": "The folder of the app in the studio folder of its thinkNXG app",
    "fieldname": "folder_name",
    "fieldtype": "Data",
    "hidden": 1,

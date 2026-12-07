@@ -26,7 +26,7 @@
    "unique": 1
   },
   {
-   "description": "The module this row is exported to and imported from. Its app decides which sidebars may add the type: Frappe's types go everywhere, another app's only to that app's sidebars.",
+   "description": "The module this row is exported to and imported from. Its app decides which sidebars may add the type: thinkNXG's types go everywhere, another app's only to that app's sidebars.",
    "fieldname": "module",
    "fieldtype": "Link",
    "label": "Module",

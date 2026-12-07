@@ -171,10 +171,10 @@ def consulting_request(
 	try:
 		request = post("press.saas.api.site.consulting_request", json=payload)
 	except requests.RequestException:
-		frappe.throw(_("Could not reach Frappe Cloud. Please try again in a few minutes."))
+		frappe.throw(_("Could not reach thinkNXG Cloud. Please try again in a few minutes."))
 
 	if request.status_code != 200:
-		frappe.throw(_("Frappe Cloud could not accept your request. Please try again later."))
+		frappe.throw(_("thinkNXG Cloud could not accept your request. Please try again later."))
 
 
 @frappe.whitelist()

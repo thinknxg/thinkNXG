@@ -471,7 +471,7 @@ class StudioApp(WebsiteGenerator):
 			return
 
 		if not self.frappe_app:
-			frappe.throw(_("Frappe App must be set to export the Studio App."))
+			frappe.throw(_("thinkNXG App must be set to export the Studio App."))
 
 		app_path = self.create_app_folder()
 		self.export_studio_pages(app_path)
