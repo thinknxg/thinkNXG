@@ -1,4 +1,5 @@
 import datetime
+import json
 import re
 import warnings
 from functools import lru_cache
@@ -20,7 +21,14 @@ from frappe.database.utils import (
 	get_doctype_sort_info,
 )
 from frappe.model import CORE_DOCTYPES as PERMITTED_CORE_DOCTYPES
-from frappe.model import OPTIONAL_FIELDS, get_permitted_fields, numeric_fieldtypes
+from frappe.model import (
+	OPTIONAL_FIELDS,
+	child_table_fields,
+	default_fields,
+	get_permitted_fields,
+	numeric_fieldtypes,
+	optional_fields,
+)
 from frappe.model.document import DOCTYPES_FOR_DOCTYPE, Document
 from frappe.query_builder import Criterion, Field, Order, functions
 from frappe.query_builder.custom import Month, MonthName, Quarter, Year
@@ -48,6 +56,19 @@ IS_SET_EMPTY_VALUES: dict[str, int | str | None] = {
 	"Date": None,
 	"Datetime": None,
 }
+
+
+class EscapedLikeCriterion(Criterion):
+	def __init__(self, criterion: Criterion):
+		super().__init__()
+		self.criterion = criterion
+
+	def nodes_(self):
+		yield self
+		yield from self.criterion.nodes_()
+
+	def get_sql(self, **kwargs: Any) -> str:
+		return f"{self.criterion.get_sql(**kwargs)} ESCAPE '!'"
 
 
 def _apply_date_field_filter_conversion(value, operator: str, doctype: str, field):
@@ -265,7 +286,6 @@ class Engine:
 		self.is_postgres = db_type == "postgres"
 		self.is_sqlite = db_type == "sqlite"
 		self.user = user or frappe.session.user
-		self.parent_doctype = parent_doctype
 		self.reference_doctype = reference_doctype
 		self.apply_permissions = not ignore_permissions
 		self.ignore_user_permissions = ignore_user_permissions
@@ -283,12 +303,14 @@ class Engine:
 			self.doctype = table
 			self.table = qb.DocType(table)
 
+		self.parent_doctype = parent_doctype if parent_doctype and frappe.is_table(self.doctype) else None
+
 		if frappe.flags.get("ignore_user_permissions_for_doctype") == self.doctype:
 			self.ignore_user_permissions = True
 
 		if self.apply_permissions:
 			self.check_select_permission()
-			self.permission_doctype = parent_doctype or self.doctype
+			self.permission_doctype = self.parent_doctype or self.doctype
 			self.permission_table = (
 				qb.DocType(self.permission_doctype) if self.permission_doctype != self.doctype else self.table
 			)
@@ -317,9 +339,10 @@ class Engine:
 			if not isinstance(offset, int) or offset < 0:
 				frappe.throw(_("Offset must be a non-negative integer"), TypeError)
 
-			# In MariaDB and SQLite, offset requires limit
+			# In MariaDB and SQLite, offset requires limit. MAX_LIMIT overflows SQLite's signed
+			# integers, but SQLite reads a negative limit as no limit.
 			if not self.is_postgres and not limit:
-				self.query = self.query.limit(MAX_LIMIT)
+				self.query = self.query.limit(-1 if self.is_sqlite else MAX_LIMIT)
 
 			self.query = self.query.offset(offset)
 
@@ -623,13 +646,35 @@ class Engine:
 		if isinstance(value, Document):
 			frappe.throw(_("Document cannot be used as a filter value"))
 		_operator = operator
+		escape_like = False
+
+		if (
+			isinstance(field, str)
+			and field in ("_assign", "_liked_by")
+			and _operator.casefold() in ("in", "not in")
+			and _value
+		):
+			values = _value.split(",") if isinstance(_value, str) else _value
+			if members := [v for v in values if v]:
+				member_operator = "=" if _operator.casefold() == "in" else "!="
+				criteria = [
+					self._build_criterion_for_simple_filter(field, v, member_operator, doctype)
+					for v in members
+				]
+				if empty_members := [v for v in values if not v]:
+					criteria.append(
+						self._build_criterion_for_simple_filter(field, empty_members, _operator, doctype)
+					)
+				return Criterion.any(criteria) if member_operator == "=" else Criterion.all(criteria)
 
 		# _assign and _liked_by store a JSON array of user ids, so `=`/`!=` never match a
 		# single member; treat them as `like`/`not like` against the serialized value.
 		if isinstance(field, str) and field in ("_assign", "_liked_by") and _operator in ("=", "!="):
 			_operator = "like" if _operator == "=" else "not like"
 			if isinstance(_value, str) and _value:
-				_value = f"%{_value}%"
+				member = json.dumps(_value).replace("!", "!!").replace("%", "!%").replace("_", "!_")
+				_value = f"%{member}%"
+				escape_like = True
 
 		if _operator.lower() in ("timespan", "previous", "next"):
 			from frappe.model.db_query import get_date_range
@@ -762,7 +807,15 @@ class Engine:
 
 				_field = functions.IfNull(_field, ValueWrapper(fallback_value))
 
-			return operator_fn(_field, _value)
+				if (
+					_operator.casefold() == "not in"
+					and isinstance(_value, list | tuple | set)
+					and None in _value
+				):
+					_value = tuple(fallback_value if v is None else v for v in _value)
+
+			criterion = operator_fn(_field, _value)
+			return EscapedLikeCriterion(criterion) if escape_like else criterion
 
 	def _parse_nested_filters(self, nested_list: list | tuple) -> "Criterion | None":
 		"""Parses a nested filter list like [cond1, 'and', cond2, 'or', cond3, ...] into a pypika Criterion."""
@@ -964,8 +1017,6 @@ class Engine:
 			else:
 				# Field belongs to the main doctype or doctype wasn't specified differently
 				# If doctype wasn't specified, and the field isn't a standard field and doesn't exist in main doctype, check child tables
-				from frappe.model import child_table_fields, default_fields, optional_fields
-
 				if self.doctype in CORE_DOCTYPES:
 					meta = None
 				else:
@@ -1048,6 +1099,21 @@ class Engine:
 		permitted_fields = permission_source(doctype, parent_doctype, permission_type)
 
 		if fieldname not in permitted_fields:
+			df = meta.get_field(fieldname)
+			if (
+				df
+				and df.fieldtype in frappe.model.table_fields
+				and df.permlevel
+				in meta.get_permlevel_access(permission_type, parenttype=parent_doctype, user=self.user)
+			):
+				frappe.throw(
+					_("{0} is a table field. Use one of its fields instead, for example {1}.").format(
+						frappe.bold(f"{doctype}.{fieldname}"), frappe.bold(f"{fieldname}.name")
+					),
+					frappe.ValidationError,
+					title=_("Invalid Field"),
+				)
+
 			frappe.throw(
 				_("You do not have permission to access field: {0}").format(
 					frappe.bold(f"{doctype}.{fieldname}")

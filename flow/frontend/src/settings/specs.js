@@ -635,6 +635,18 @@ export const SPECS = {
 		doctype: "Flow Knowledge Settings",
 		label: __("Knowledge settings"),
 		single: true,
+		// the server embeds every source and memory again with a new model
+		confirmSave(doc, before) {
+			const { embedding_model: model } = doc;
+			if (!model || !before.embedding_model || model === before.embedding_model) return null;
+			return {
+				title: __("Change the embedding model?"),
+				message: __(
+					"Knowledge sources and memories will be embedded again with the new model. Knowledge search finds nothing until that finishes, and the model's provider charges for it. Files attached in earlier chats can no longer be searched."
+				),
+				label: __("Change and re-embed"),
+			};
+		},
 		fields: [
 			{
 				name: "embedding_model",
@@ -690,6 +702,15 @@ export const SPECS = {
 					Exa: "https://dashboard.exa.ai/api-keys",
 				},
 				when: (doc) => doc.search_provider && doc.search_provider !== "DuckDuckGo",
+			},
+			{
+				name: "guest_messages_per_hour",
+				label: __("Guest messages per hour"),
+				type: "int",
+				placeholder: __("Default"),
+				description:
+					__("Messages one address may send to public agents in an hour. Leave empty to use the default of 30."),
+				zeroMessage: __("Cannot be 0. Using the default."),
 			},
 		],
 	},

@@ -24,6 +24,7 @@ from frappe.core.doctype.file.utils import get_corrupted_image_msg, get_extensio
 from frappe.desk.form.utils import add_comment
 from frappe.exceptions import ValidationError
 from frappe.tests import IntegrationTestCase, UnitTestCase
+from frappe.tests.utils.test_capabilities import TestService, requires_test_service
 from frappe.utils import get_files_path, set_request
 
 if TYPE_CHECKING:
@@ -678,6 +679,7 @@ class TestFile(IntegrationTestCase):
 		test_file.file_name = "/private/files/_file"
 		self.assertRaisesRegex(ValidationError, "File name cannot have", test_file.validate)
 
+	@requires_test_service(TestService.WEB_SERVER)
 	def test_make_thumbnail(self):
 		# test web image
 		test_file: File = frappe.get_doc(
@@ -826,6 +828,13 @@ class TestFile(IntegrationTestCase):
 			)
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_unique_url(self):
+		file = frappe.get_doc(doctype="File", name="abc123", file_url="/private/files/a#b?.txt", is_private=1)
+		self.assertEqual(file.unique_url, "/private/files/a%23b%3F.txt?fid=abc123")
+
+		file.file_url = "/api/method/app.get_file?key=private/a.txt"
+		self.assertEqual(file.unique_url, file.file_url)
 
 	def test_zip_files_adds_a_repeated_file_once(self):
 		from frappe.core.doctype.file.file import File
@@ -1030,6 +1039,7 @@ def convert_to_symlink(directory):
 
 class TestAttachment(IntegrationTestCase):
 	test_doctype = "Test For Attachment"
+	test_protected_doctype = "Test For Attachment Protected"
 
 	@classmethod
 	def setUpClass(cls):
@@ -1044,11 +1054,22 @@ class TestAttachment(IntegrationTestCase):
 				{"label": "Attachment", "fieldname": "attachment", "fieldtype": "Attach"},
 			],
 		).insert(ignore_if_duplicate=True)
+		frappe.get_doc(
+			doctype="DocType",
+			name=cls.test_protected_doctype,
+			module="Custom",
+			custom=1,
+			is_submittable=1,
+			protect_attached_files=1,
+			fields=[{"label": "Title", "fieldname": "title", "fieldtype": "Data"}],
+			permissions=[{"role": "System Manager", "submit": 1, "cancel": 1, "delete": 0}],
+		).insert(ignore_if_duplicate=True)
 
 	@classmethod
 	def tearDownClass(cls):
 		frappe.db.rollback()
 		frappe.delete_doc("DocType", cls.test_doctype)
+		frappe.delete_doc("DocType", cls.test_protected_doctype)
 
 	def test_file_attachment_on_update(self):
 		doc = frappe.get_doc(doctype=self.test_doctype, title="test for attachment on update").insert()
@@ -1152,6 +1173,48 @@ class TestAttachment(IntegrationTestCase):
 		file.save()
 
 		self.assertEqual(frappe.db.get_single_value("Navbar Settings", "app_logo"), "/files/logo.png")
+
+	def test_protected_file_keeps_its_document(self):
+		doc = frappe.get_doc(doctype=self.test_protected_doctype, title="test protected reference").insert()
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("test@example.com")
+		file = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "test_protected_reference.txt",
+				"content": "Protected Reference",
+				"attached_to_doctype": self.test_protected_doctype,
+				"attached_to_name": doc.name,
+			}
+		).insert()
+		doc.submit()
+
+		file = frappe.get_doc("File", file.name)
+		file.update({"attached_to_doctype": None, "attached_to_name": None})
+		with self.assertRaises(frappe.ValidationError):
+			file.save()
+
+	def test_attachment_change_checks_stored_record(self):
+		todo = frappe.get_doc(doctype="ToDo", description="test attachment move").insert()
+		file = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "test_attachment_move.txt",
+				"content": "Attachment Move",
+				"is_private": 1,
+				"attached_to_doctype": "ToDo",
+				"attached_to_name": todo.name,
+			}
+		).insert()
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("test2@example.com")
+		own_todo = frappe.get_doc(doctype="ToDo", description="test attachment target").insert()
+		file = frappe.get_doc("File", file.name)
+		file.attached_to_name = own_todo.name
+		with self.assertRaises(frappe.PermissionError):
+			file.save()
 
 
 class TestCopyAttachmentsFromAmendedFrom(IntegrationTestCase):
@@ -1339,6 +1402,32 @@ class TestAttachmentsAccess(IntegrationTestCase):
 			is_private=1,
 		)
 		self.assertRaises(frappe.PermissionError, attacker.insert)
+
+	def test_site_url_and_update_cannot_bypass_private_file_access(self):
+		frappe.set_user("test@example.com")
+		victim = frappe.get_doc(
+			doctype="File", file_name="site_url_private.txt", content="site-url-bypass-bytes", is_private=1
+		).insert()
+		name = victim.file_url.rsplit("/", 1)[1]
+
+		frappe.set_user("test4@example.com")
+		own = frappe.get_doc(
+			doctype="File", file_name="site_url_own.txt", content="site-url-own-bytes", is_private=1
+		).insert()
+		site_url = frappe.utils.get_url()
+
+		for url in (
+			f"{site_url}/private/files/{name}",
+			f"{site_url}/private/files/./{name}",
+			f"/private/files/./{name}",
+			f"/private/files/%2e/{name}",
+		):
+			attacker = frappe.get_doc(doctype="File", file_url=url, file_name=name, is_private=1)
+			self.assertRaises(frappe.PermissionError, attacker.insert)
+
+			own.reload()
+			own.file_url = url
+			self.assertRaises(frappe.PermissionError, own.save)
 
 	def test_file_url_is_normalised_on_insert(self):
 		frappe.set_user("Administrator")
@@ -1955,12 +2044,13 @@ class TestFileListOwnerRestriction(IntegrationTestCase):
 
 	OWNER = "test1@example.com"
 	OTHER = "test2@example.com"
+	ROLE = "_Test Role"
 
 	def setUp(self):
 		frappe.set_user("Administrator")
 		other_user = frappe.get_doc("User", self.OTHER)
-		if not any(r.role == "Blogger" for r in other_user.roles):
-			other_user.append("roles", {"role": "Blogger"})
+		if not any(r.role == self.ROLE for r in other_user.roles):
+			other_user.append("roles", {"role": self.ROLE})
 			other_user.save(ignore_permissions=True)
 
 		frappe.set_user(self.OWNER)
@@ -2007,13 +2097,13 @@ class TestFileListUserPermissionRestriction(IntegrationTestCase):
 	RESTRICTED = "test1@example.com"
 	OTHER = "test2@example.com"
 	DOCTYPE = "Test User Perm Attachment"
+	ROLE = "_Test Role"
 
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
+	def setUp(self):
+		frappe.set_user("Administrator")
 		frappe.get_doc(
 			doctype="DocType",
-			name=cls.DOCTYPE,
+			name=self.DOCTYPE,
 			module="Custom",
 			custom=1,
 			fields=[
@@ -2021,18 +2111,10 @@ class TestFileListUserPermissionRestriction(IntegrationTestCase):
 			],
 			permissions=[{"role": "All", "read": 1, "create": 1}],
 		).insert(ignore_if_duplicate=True)
-
-	@classmethod
-	def tearDownClass(cls):
-		super().tearDownClass()
-		frappe.delete_doc("DocType", cls.DOCTYPE, force=True, ignore_permissions=True)
-
-	def setUp(self):
-		frappe.set_user("Administrator")
 		for user in (self.RESTRICTED, self.OTHER):
 			user_doc = frappe.get_doc("User", user)
-			if not any(r.role == "Blogger" for r in user_doc.roles):
-				user_doc.append("roles", {"role": "Blogger"})
+			if not any(r.role == self.ROLE for r in user_doc.roles):
+				user_doc.append("roles", {"role": self.ROLE})
 				user_doc.save(ignore_permissions=True)
 
 		frappe.get_doc(
@@ -2040,11 +2122,11 @@ class TestFileListUserPermissionRestriction(IntegrationTestCase):
 				"doctype": "User Permission",
 				"user": self.RESTRICTED,
 				"allow": "Role",
-				"for_value": "Blogger",
+				"for_value": self.ROLE,
 			}
 		).insert(ignore_permissions=True)
 
-		self.permitted_record = frappe.get_doc({"doctype": self.DOCTYPE, "linked_role": "Blogger"}).insert(
+		self.permitted_record = frappe.get_doc({"doctype": self.DOCTYPE, "linked_role": self.ROLE}).insert(
 			ignore_permissions=True
 		)
 		self.out_of_scope_record = frappe.get_doc(
@@ -2071,6 +2153,11 @@ class TestFileListUserPermissionRestriction(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
+
+	@classmethod
+	def tearDownClass(cls):
+		frappe.delete_doc("DocType", cls.DOCTYPE, force=True, ignore_permissions=True)
+		super().tearDownClass()
 
 	def test_restricted_user_excludes_out_of_scope_file(self):
 		frappe.set_user(self.RESTRICTED)

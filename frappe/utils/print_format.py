@@ -61,6 +61,7 @@ def _enforce_multi_pdf_async_rate_limit():
 	frappe.cache.set(cache_key, 0, nx=True, ex=MULTI_PDF_ASYNC_RATE_WINDOW)
 
 	if frappe.cache.incrby(cache_key, 1) > MULTI_PDF_ASYNC_RATE_LIMIT:
+		frappe.local.response_headers["Retry-After"] = str(max(frappe.cache.ttl(cache_key), 1))
 		frappe.throw(
 			_("You hit the rate limit because of too many requests. Please try after sometime."),
 			frappe.RateLimitExceededError,
@@ -244,7 +245,7 @@ def _download_multi_pdf(
 			renders_through_generator,
 		)
 
-		pf_doc = _print_format_doc_or_none(format)
+		pf_doc = _print_format_doc_or_none(format, print_doctype if format else None)
 		if not renders_through_generator(pf_doc):
 			return frappe.get_print(
 				print_doctype,
@@ -374,6 +375,7 @@ def _download_multi_pdf(
 					"is_private": 1,
 				}
 			)
+			_file.flags.skip_file_size_check = True
 			_file.save()
 			frappe.publish_realtime(
 				f"task_complete:{task_id}",
@@ -503,7 +505,7 @@ def render_letterhead_for_print(letterhead: str | None = None, doc: dict | str |
 		frappe.db.get_value(
 			"Letter Head",
 			letterhead or {"is_default": 1},
-			["content", "footer", "header_script", "footer_script"],
+			["content", "footer", "header_script", "footer_script", "custom_css"],
 			as_dict=True,
 		)
 		or {}
@@ -518,6 +520,8 @@ def render_letterhead_for_print(letterhead: str | None = None, doc: dict | str |
 	if letter_head.content:
 		header = render_template(letter_head.content, {"doc": context_doc})
 		header = str(BeautifulSoup(header, "html.parser"))
+		if letter_head.custom_css:
+			header += f"\n<style>\n{letter_head.custom_css}\n</style>\n"
 		if letter_head.header_script:
 			header += f"\n<script>\n{letter_head.header_script}\n</script>\n"
 		rendered["header"] = header
@@ -736,7 +740,14 @@ def download_report_pdf(
 
 	frappe.local.response.filename = f"{report_name}.pdf"
 	frappe.local.response.filecontent = get_pdf(
-		html, {"orientation": orientation, "block-external-requests": True, "shrink-to-fit": True}
+		html,
+		{
+			"orientation": orientation,
+			"proxy": "http://0.0.0.0:0",
+			"bypass-proxy-for": _pdf_bypass_proxy_hosts(),
+			"load-error-handling": "ignore",
+		},
+		smart_shrinking=True,
 	)
 	frappe.local.response.type = "pdf"
 

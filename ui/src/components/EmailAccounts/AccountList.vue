@@ -2,8 +2,8 @@
 	<div class="flex h-full flex-col">
 		<div class="flex shrink-0 items-start justify-between gap-4">
 			<div class="flex min-w-0 flex-col gap-1">
-				<h2 :id="ids.heading" class="text-md-semibold text-ink-gray-8">
-					{{ __("Email accounts") }}
+				<h2 :id="ids.heading" class="text-lg-semibold text-ink-gray-8">
+					{{ __("Email Accounts") }}
 				</h2>
 				<p class="text-p-sm text-ink-gray-6">
 					{{ __("Connect mailboxes to send and receive email.") }}
@@ -19,41 +19,16 @@
 				@click="emit('add')"
 			/>
 		</div>
-		<Banner
+		<SignInResult
 			v-if="oauthResult"
+			v-model:result="oauthResult"
 			class="mt-6 shrink-0"
-			:theme="oauthResult === 'cancelled' ? 'gray' : 'red'"
-			:title="
-				oauthMailbox
-					? __('Couldn\'t connect {0}', [oauthMailbox])
-					: __('Couldn\'t connect the mailbox')
-			"
-			dismissible
-			@dismiss="dismissResult"
-		>
-			<template #description>
-				{{ oauthMessage(oauthResult, oauthProvider) }}
-				<a
-					v-if="helpLink"
-					:href="helpLink"
-					target="_blank"
-					rel="noopener"
-					class="text-ink-gray-8 underline"
-				>
-					{{ __("How to turn it on") }}
-					<span class="lucide-arrow-up-right inline-block size-3" aria-hidden="true" />
-					<span class="sr-only">{{ __("(opens in new tab)") }}</span>
-				</a>
-				<button
-					v-if="adminSteps"
-					type="button"
-					class="text-ink-gray-8 underline"
-					@click="emit('gmail', oauthMailbox ?? '')"
-				>
-					{{ __("Show what your admin needs") }}
-				</button>
-			</template>
-		</Banner>
+			:mailbox="oauthMailbox"
+			:provider="oauthProvider"
+			:controller="controller"
+			@dismiss="newOrRetry()?.focus()"
+			@gmail="(email) => emit('gmail', email)"
+		/>
 		<div
 			v-if="controller.loading && !controller.accounts.length && !controller.error"
 			class="flex flex-1 items-center justify-center"
@@ -277,15 +252,9 @@ import { Avatar, Badge, Button, ScrollArea, Select, Spinner, Switch, toast } fro
 import { computed, h, nextTick, onMounted, reactive, ref, useId } from "vue";
 import { translate as __ } from "../../utils/translate";
 import Banner from "./Banner.vue";
+import SignInResult from "./SignInResult.vue";
 import { confirmDefaultsOff } from "./confirmDiscard";
-import {
-	deskUrl,
-	errorText,
-	oauthHelpLink,
-	oauthMessage,
-	reconnectable,
-	serviceOf,
-} from "./services";
+import { deskUrl, errorText, reconnectable, saveErrorText, serviceOf } from "./services";
 import type { EmailAccount, EmailAccountsController } from "./types";
 import { useOneClick } from "./useEmailAccounts";
 
@@ -301,15 +270,6 @@ const props = defineProps<{
 const emit = defineEmits<{ add: []; open: [name: string]; gmail: [email: string] }>();
 const oneClick = useOneClick();
 const oauthResult = defineModel<string | null>("oauthResult");
-const helpLink = computed(
-	() => oauthResult.value && oauthHelpLink(oauthResult.value, props.oauthProvider)
-);
-const adminSteps = computed(
-	() =>
-		oauthResult.value === "admin_approval" &&
-		props.oauthProvider === "google" &&
-		Boolean(oneClick.data?.GMail)
-);
 const ids = { heading: useId(), incoming: useId(), outgoing: useId(), mailboxes: useId() };
 
 const newButton = ref<{ $el: HTMLElement }>();
@@ -341,11 +301,6 @@ async function retry() {
 	await props.controller.load();
 	await nextTick();
 	if (document.activeElement === document.body) newOrRetry()?.focus();
-}
-
-function dismissResult() {
-	oauthResult.value = null;
-	newOrRetry()?.focus();
 }
 
 function defaultOf(kind: "incoming" | "outgoing") {
@@ -385,7 +340,7 @@ function toggle(account: EmailAccount, field: "enable_incoming" | "enable_outgoi
 			// turning a direction off also clears the account's default for it, on save
 			await props.controller.update(account, changes);
 		} catch (e) {
-			toast.error(errorText(e) || __("Couldn't update the email account"));
+			toast.error(saveErrorText(account, e) || __("Couldn't update the email account"));
 		} finally {
 			saving.delete(account.name);
 		}

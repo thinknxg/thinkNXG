@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock, patch
 
 import frappe
+import frappe.client
 from frappe.desk.page.setup_wizard import setup_wizard
 from frappe.tests import IntegrationTestCase, UnitTestCase, set_user
 from frappe.utils.synchronization import LockTimeoutError
@@ -73,7 +74,15 @@ class TestSetupWizardUrl(UnitTestCase):
 class TestCompleteAppSetup(IntegrationTestCase):
 	def test_a_site_without_a_region_still_gets_the_site_defaults(self):
 		# Like a Frappe Cloud v2 site: no region, so no time zone or formats saved either.
-		fields = ["backup_limit", "time_zone", "date_format", "number_format", "rounding_method"]
+		fields = [
+			"backup_limit",
+			"language",
+			"time_zone",
+			"date_format",
+			"number_format",
+			"rounding_method",
+			"enable_telemetry",
+		]
 		before = frappe.db.get_singles_dict("System Settings")
 
 		def restore():
@@ -87,8 +96,17 @@ class TestCompleteAppSetup(IntegrationTestCase):
 		self.addCleanup(restore)
 		frappe.db.set_single_value(
 			"System Settings",
-			{"backup_limit": 1, "time_zone": None, "date_format": None, "number_format": None},
+			{
+				"backup_limit": 1,
+				"language": None,
+				"time_zone": None,
+				"date_format": None,
+				"number_format": None,
+			},
 		)
+		# The time zone it falls back to is read through the System Settings caches.
+		frappe.local.system_settings = None
+		frappe.client_cache.delete_value(frappe.get_document_cache_key("System Settings", "System Settings"))
 
 		setup_wizard.update_system_settings({})
 
@@ -96,6 +114,12 @@ class TestCompleteAppSetup(IntegrationTestCase):
 		self.assertEqual(
 			frappe.db.get_single_value("System Settings", "rounding_method"), "Banker's Rounding"
 		)
+		self.assertEqual(frappe.db.get_single_value("System Settings", "language"), "en")
+		self.assertEqual(frappe.db.get_single_value("System Settings", "time_zone"), "Asia/Kolkata")
+		self.assertEqual(frappe.db.get_single_value("System Settings", "date_format"), "yyyy-mm-dd")
+		self.assertEqual(frappe.db.get_single_value("System Settings", "number_format"), "#,###.##")
+		# An app's setup saves a single setting, like the telemetry choice, through the doc.
+		frappe.client.set_value("System Settings", "System Settings", "enable_telemetry", 0)
 
 	def test_a_failed_prefilled_setup_is_not_tried_again(self):
 		with (
@@ -111,6 +135,82 @@ class TestCompleteAppSetup(IntegrationTestCase):
 		self.assertIsNone(setup_wizard.get_prefilled_setup_args())
 		# Kept even when the login was a GET, like an email link.
 		self.assertTrue(frappe.local.flags.commit)
+
+	def test_setup_jobs_are_not_released_by_intermediate_commits(self):
+		queue = MagicMock(count=0)
+		enqueue_counts_during_setup = []
+
+		def setup_task(_args):
+			frappe.enqueue("frappe.utils.background_jobs.get_queue_list", enqueue_after_commit=True)
+			frappe.db.commit()  # Exercise an intermediate setup commit; nosemgrep
+			enqueue_counts_during_setup.append(queue.enqueue_call.call_count)
+
+		stages = [{"tasks": [{"fn": setup_task, "args": frappe._dict()}]}]
+		with (
+			patch("frappe.utils.background_jobs.get_queue", return_value=queue),
+			patch.object(setup_wizard, "get_setup_wizard_completed_apps", return_value=[]),
+			patch.object(setup_wizard, "run_setup_success"),
+			patch.object(setup_wizard, "apply_telemetry_preference"),
+			patch("frappe.utils.telemetry.capture"),
+		):
+			setup_wizard.process_setup_stages(stages, frappe._dict())
+
+		self.assertEqual(enqueue_counts_during_setup, [0])
+		queue.enqueue_call.assert_not_called()
+		frappe.db.commit()  # Release callbacks at the request's final commit; nosemgrep
+		queue.enqueue_call.assert_called_once()
+
+	def test_setup_jobs_are_discarded_after_a_handled_failure(self):
+		queue = MagicMock(count=0)
+
+		def failing_setup_task(_args):
+			frappe.enqueue("frappe.utils.background_jobs.get_queue_list", enqueue_after_commit=True)
+			frappe.db.commit()  # Exercise an intermediate setup commit; nosemgrep
+			raise RuntimeError
+
+		stages = [{"tasks": [{"fn": failing_setup_task, "args": frappe._dict()}]}]
+		with (
+			patch("frappe.utils.background_jobs.get_queue", return_value=queue),
+			patch.object(setup_wizard, "get_setup_wizard_completed_apps", return_value=[]),
+			patch.object(setup_wizard, "handle_setup_exception"),
+			patch.object(frappe, "log_error"),
+			patch("frappe.utils.telemetry.capture"),
+		):
+			setup_wizard.process_setup_stages(stages, frappe._dict(), is_background_task=True)
+
+		frappe.db.commit()  # Prove a later commit cannot release cancelled jobs; nosemgrep
+		queue.enqueue_call.assert_not_called()
+
+	def test_global_settings_defer_timezone_job_until_commit(self):
+		args = frappe._dict(language="French", lang="fr", timezone="Europe/Paris")
+		with (
+			patch.object(setup_wizard, "set_default_language"),
+			patch.object(setup_wizard, "get_language_code", return_value="fr"),
+			patch.object(frappe, "clear_cache"),
+			patch.object(setup_wizard, "update_system_settings"),
+			patch.object(setup_wizard, "create_or_update_user"),
+			patch.object(frappe, "enqueue") as enqueue,
+			patch.object(frappe.db, "commit") as commit,
+		):
+			setup_wizard.update_global_settings(args)
+
+		commit.assert_not_called()
+		enqueue.assert_called_once_with(
+			setup_wizard.set_timezone,
+			timezone="Europe/Paris",
+			enqueue_after_commit=True,
+		)
+
+	def test_post_setup_does_not_commit_before_completion_marker(self):
+		with (
+			patch.object(setup_wizard, "disable_future_access"),
+			patch.object(frappe, "clear_cache"),
+			patch.object(frappe, "get_cached_doc", return_value=None),
+			patch.object(frappe.db, "commit") as commit,
+		):
+			setup_wizard.run_post_setup_complete({})
+
+		commit.assert_not_called()
 
 	def test_needs_system_manager(self):
 		with set_user("Guest"):

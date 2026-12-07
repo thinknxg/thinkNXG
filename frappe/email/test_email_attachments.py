@@ -7,6 +7,7 @@ import frappe
 from frappe.email.receive import InboundMail
 from frappe.tests import IntegrationTestCase
 from frappe.tests.test_pdf import pdf_with_document_level_js
+from frappe.tests.utils.test_capabilities import TestService, requires_test_service
 from frappe.utils import get_url
 
 if TYPE_CHECKING:
@@ -65,6 +66,7 @@ class TestEmailAttachments(IntegrationTestCase):
 		file.save()
 		self.assertEqual(file.file_name, "tést%42.txt")
 
+	@requires_test_service(TestService.WEB_SERVER)
 	def test_file_with_percent_in_filename(self):
 		def make_and_check_file(index: int, literal_file_name: str, disk_file_name: str):
 			content = "abcdefghijklmnop_attachment"
@@ -111,3 +113,18 @@ class TestEmailAttachments(IntegrationTestCase):
 		mail.attachments.append({"fname": "unsafe.pdf", "fcontent": pdf_with_document_level_js()})
 		communication = mail.process()
 		self.assertEqual([file.file_name for file in communication._attachments], ["notes.txt"])
+
+	def test_encoded_attachment_filename(self):
+		email_account = frappe._dict({"email_id": "receive@example.com"})
+		filenames = [
+			("Rechnung =?UTF-8?Q?M=C3=BCller?=.txt", "Rechnung Müller.txt"),
+			("=?iso-8859-1?Q?empty_word_=E0=E0=E0=E9.txt?=", "empty word àààé.txt"),
+			("=?ISO-8859-1?Q?Gr=FC=DFe?=\n =?UTF-8?Q?_=E2=84=96_1.txt?=", "Grüße № 1.txt"),
+		]
+
+		for filename, expected in filenames:
+			mail = InboundMail(ENCODED_FILENAME_EMAIL.format(filename=filename), email_account)
+			self.assertEqual(mail.attachments[0]["fname"], expected)
+
+		mail = InboundMail(ENCODED_FILENAME_EMAIL.format(filename="=?UTF-8?Q??="), email_account)
+		self.assertTrue(mail.attachments[0]["fname"].endswith(".txt"))

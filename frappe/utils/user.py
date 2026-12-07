@@ -146,7 +146,7 @@ class UserPermissions:
 						self.can_read.append(dt)
 						if dtp["module"] not in self.permitted_modules:
 							self.permitted_modules.append(dtp["module"])
-			if p.get("submit"):
+			if p.get("submit") and frappe.get_meta(dt).is_submittable:
 				self.can_submit.append(dt)
 
 			if p.get("cancel"):
@@ -217,6 +217,27 @@ class UserPermissions:
 		if not self.can_read:
 			self.build_permissions()
 		return self.can_read
+
+	def load_user_default_workspace(self):
+		"""
+		Note: ideally it should leverage existing `load_user` routine, through some specific flag aka `workspace_only` (aka ability to query only a specific attribute as required).
+		"""
+		user_data = frappe.db.get_value("User", self.name, ["default_workspace"], as_dict=True)
+		if user_data is None:
+			# NOTE: `user_data` shouldn't be None, as both "User" (as table) and "self.name" (as column) are expected to be Present always ??
+			return None
+
+		if user_data.get("default_workspace"):
+			try:
+				workspace = frappe.get_cached_doc("Workspace", user_data.default_workspace)
+				user_data.default_workspace = {
+					"name": workspace.name,
+					"public": workspace.public,
+					"title": workspace.title,
+				}
+			except frappe.DoesNotExistError:
+				user_data.default_workspace = None
+		return user_data.default_workspace
 
 	def load_user(self):
 		d = frappe.db.get_value(
@@ -315,15 +336,17 @@ def get_fullname_and_avatar(user: str) -> _dict:
 	)
 
 
-def get_system_managers(only_name: bool = False) -> list[str]:
+def get_system_managers(only_name: bool = False, *, only_email: bool = False) -> list[str]:
 	"""Return all system manager's user details."""
 	HasRole = DocType("Has Role")
 	User = DocType("User")
 
 	if only_name:
 		fields = [User.name]
+	elif only_email:
+		fields = [User.email]
 	else:
-		fields = [User.full_name, User.name]
+		fields = [User.full_name, User.email]
 
 	system_managers = (
 		frappe.qb.from_(User)
@@ -343,8 +366,10 @@ def get_system_managers(only_name: bool = False) -> list[str]:
 
 	if only_name:
 		return [p.name for p in system_managers]
+	elif only_email:
+		return [p.email for p in system_managers]
 	else:
-		return [formataddr((p.full_name, p.name)) for p in system_managers]
+		return [formataddr((p.full_name, p.email)) for p in system_managers]
 
 
 def add_role(user: str, role: str) -> None:
